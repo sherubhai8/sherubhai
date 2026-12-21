@@ -12,41 +12,107 @@
   #score{font-size:32px;margin:10px}
   #best{font-size:18px;color:#ffc933}
   #msg{font-size:20px;min-height:60px;margin:15px 10px;color:#fff}
-  button{background:#ffc933;border:0;padding:10px 20px;border-radius:8px;font-size:16px}
+  button{background:#ffc933;border:0;padding:10px 20px;border-radius:8px;font-size:16px;margin:4px}
 </style>
 </head>
 <body>
-  <h1>🦁 Sheru Bhai Game</h1>
+  <h1>🦁 Sheru Bhai Game v2</h1>
   <p>Sheru Bhai ko tap karo aur score badhao!</p>
   <div id="lion">🦁</div>
   <div id="score">Score: 0</div>
   <div id="best">High Score: 0</div>
   <div id="msg">Sheru Bhai tayyar hai!</div>
   <button onclick="reset()">Reset</button>
+  <button id="soundBtn" onclick="toggleSound()">🔊 Sound On</button>
 <script>
   let s = 0;
   let best = 0;
+  let soundOn = true;
   try { best = parseInt(localStorage.getItem('sheruBest')) || 0; } catch(e) {}
 
   const lion = document.getElementById('lion');
   const score = document.getElementById('score');
   const bestEl = document.getElementById('best');
   const msg = document.getElementById('msg');
+  const soundBtn = document.getElementById('soundBtn');
 
   const tapLines = [
-    "Sheru Bhai bola: Aur zor se!",
-    "Dahaad! 🦁",
-    "Jungle ka raja aa gaya!",
-    "Shabaash, aur tap karo!",
-    "Sheru Bhai ko gudgudi ho rahi hai 😄",
-    "Ye to bas shuruaat hai!"
+    { t: "Sheru Bhai bola: Aur zor se!", v: "शेरू भाई बोला, और ज़ोर से!" },
+    { t: "Dahaad! 🦁", v: "दहाड़!" },
+    { t: "Jungle ka raja aa gaya!", v: "जंगल का राजा आ गया!" },
+    { t: "Shabaash, aur tap karo!", v: "शाबाश, और टैप करो!" },
+    { t: "Sheru Bhai ko gudgudi ho rahi hai 😄", v: "शेरू भाई को गुदगुदी हो रही है!" },
+    { t: "Ye to bas shuruaat hai!", v: "ये तो बस शुरुआत है!" }
   ];
   const milestones = {
-    10: "10 ho gaye! Sheru Bhai khush hai 🔥",
-    50: "50! Tum to pakke fan ho 💪",
-    100: "100! Jungle ke raja ke dost ban gaye 👑",
-    250: "250! Ab tum Sheru Bhai ke bodyguard ho 🦁"
+    10:  { t: "10 ho gaye! Sheru Bhai khush hai 🔥", v: "दस हो गए! शेरू भाई खुश है!" },
+    50:  { t: "50! Tum to pakke fan ho 💪", v: "पचास! तुम तो पक्के फैन हो!" },
+    100: { t: "100! Jungle ke raja ke dost ban gaye 👑", v: "सौ! जंगल के राजा के दोस्त बन गए!" },
+    250: { t: "250! Ab tum Sheru Bhai ke bodyguard ho 🦁", v: "ढाई सौ! अब तुम शेरू भाई के बॉडीगार्ड हो!" }
   };
+
+  let audioCtx = null;
+  function getCtx() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    return audioCtx;
+  }
+
+  function roar(long) {
+    const ctx = getCtx();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const dur = long ? 1.2 : 0.35;
+
+    const osc = ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(long ? 150 : 120, t);
+    osc.frequency.exponentialRampToValueAtTime(long ? 45 : 70, t + dur);
+
+    const buf = ctx.createBuffer(1, ctx.sampleRate * dur, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    const noise = ctx.createBufferSource();
+    noise.buffer = buf;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(900, t);
+    filter.frequency.exponentialRampToValueAtTime(200, t + dur);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(0.6, t + 0.05);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+    osc.connect(filter);
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(t); noise.start(t);
+    osc.stop(t + dur); noise.stop(t + dur);
+  }
+
+  function speak(text) {
+    if (!soundOn || !('speechSynthesis' in window)) return;
+    try {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'hi-IN';
+      u.rate = 0.95;
+      u.pitch = 0.7;
+      window.speechSynthesis.speak(u);
+    } catch(e) {}
+  }
+
+  function toggleSound() {
+    soundOn = !soundOn;
+    soundBtn.textContent = soundOn ? '🔊 Sound On' : '🔇 Sound Off';
+    if (!soundOn && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+  }
 
   function show() {
     score.textContent = 'Score: ' + s;
@@ -59,8 +125,13 @@
       best = s;
       try { localStorage.setItem('sheruBest', best); } catch(e) {}
     }
-    msg.textContent = milestones[s] || tapLines[Math.floor(Math.random() * tapLines.length)];
+    const line = milestones[s] || tapLines[Math.floor(Math.random() * tapLines.length)];
+    msg.textContent = line.t;
     show();
+    if (soundOn) {
+      roar(!!milestones[s]);
+      speak(line.v);
+    }
   };
 
   function reset() {
