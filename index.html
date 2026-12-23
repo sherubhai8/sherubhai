@@ -1,146 +1,110 @@
 <!DOCTYPE html>
-<html lang="hi">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sheru Bhai</title>
+<html lang="hi"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#2b1a12">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png">
+<title>Sheru Bhai Ka Parivaar</title>
 <style>
-  body{margin:0;font-family:sans-serif;background:#1a1a2e;color:#fff;text-align:center;padding:20px}
-  h1{color:#ffc933}
-  #lion{font-size:120px;cursor:pointer;user-select:none;transition:transform .1s}
-  #lion:active{transform:scale(1.2)}
-  #score{font-size:32px;margin:10px}
-  #best{font-size:18px;color:#ffc933}
-  #msg{font-size:20px;min-height:60px;margin:15px 10px;color:#fff}
-  button{background:#ffc933;border:0;padding:10px 20px;border-radius:8px;font-size:16px;margin:4px}
-</style>
-</head>
-<body>
-  <h1>🦁 Sheru Bhai Game v2</h1>
-  <p>Sheru Bhai ko tap karo aur score badhao!</p>
-  <div id="lion">🦁</div>
-  <div id="score">Score: 0</div>
-  <div id="best">High Score: 0</div>
-  <div id="msg">Sheru Bhai tayyar hai!</div>
-  <button onclick="reset()">Reset</button>
-  <button id="soundBtn" onclick="toggleSound()">🔊 Sound On</button>
+*{box-sizing:border-box}
+body{margin:0;background:#2b1a12;color:#fff;font-family:sans-serif;text-align:center;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+#top{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;font-size:18px;color:#ffd35c;max-width:420px;margin:0 auto}
+button{background:#ffc933;border:0;border-radius:10px;padding:8px 12px;font-size:16px;color:#2b1a12}
+#cv{display:block;width:100%;max-width:420px;margin:0 auto;border:3px solid #ffc933;border-radius:8px;background:#000}
+#say{max-width:420px;margin:6px auto;min-height:48px;padding:6px 10px;font-size:17px}
+#ov{position:fixed;inset:0;background:rgba(0,0,0,.8);display:none;align-items:center;justify-content:center;padding:16px;z-index:9}
+#box{background:#3b2417;border:3px solid #ffc933;border-radius:14px;padding:16px;max-width:360px;width:100%}
+#box .big{font-size:56px}
+#box p{font-size:19px;margin:10px 0;line-height:1.4}
+#box button{display:block;width:100%;margin:8px 0}
+</style></head><body>
+<div id="top"><span>🪙 <b id="coins">0</b></span><span>❤️ <b id="love">0</b></span><button onclick="openCall()">📞 Call</button><button id="sb" onclick="togSound()">🔊</button></div>
+<canvas id="cv" width="360" height="520"></canvas>
+<div id="say"></div>
+<div id="ov"><div id="box"></div></div>
 <script>
-  let s = 0;
-  let best = 0;
-  let soundOn = true;
-  try { best = parseInt(localStorage.getItem('sheruBest')) || 0; } catch(e) {}
-
-  const lion = document.getElementById('lion');
-  const score = document.getElementById('score');
-  const bestEl = document.getElementById('best');
-  const msg = document.getElementById('msg');
-  const soundBtn = document.getElementById('soundBtn');
-
-  const tapLines = [
-    { t: "Sheru Bhai bola: Aur zor se!", v: "शेरू भाई बोला, और ज़ोर से!" },
-    { t: "Dahaad! 🦁", v: "दहाड़!" },
-    { t: "Jungle ka raja aa gaya!", v: "जंगल का राजा आ गया!" },
-    { t: "Shabaash, aur tap karo!", v: "शाबाश, और टैप करो!" },
-    { t: "Sheru Bhai ko gudgudi ho rahi hai 😄", v: "शेरू भाई को गुदगुदी हो रही है!" },
-    { t: "Ye to bas shuruaat hai!", v: "ये तो बस शुरुआत है!" }
-  ];
-  const milestones = {
-    10:  { t: "10 ho gaye! Sheru Bhai khush hai 🔥", v: "दस हो गए! शेरू भाई खुश है!" },
-    50:  { t: "50! Tum to pakke fan ho 💪", v: "पचास! तुम तो पक्के फैन हो!" },
-    100: { t: "100! Jungle ke raja ke dost ban gaye 👑", v: "सौ! जंगल के राजा के दोस्त बन गए!" },
-    250: { t: "250! Ab tum Sheru Bhai ke bodyguard ho 🦁", v: "ढाई सौ! अब तुम शेरू भाई के बॉडीगार्ड हो!" }
-  };
-
-  let audioCtx = null;
-  function getCtx() {
-    if (!audioCtx) {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (AC) audioCtx = new AC();
-    }
-    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
-    return audioCtx;
-  }
-
-  function roar(long) {
-    const ctx = getCtx();
-    if (!ctx) return;
-    const t = ctx.currentTime;
-    const dur = long ? 1.2 : 0.35;
-
-    const osc = ctx.createOscillator();
-    osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(long ? 150 : 120, t);
-    osc.frequency.exponentialRampToValueAtTime(long ? 45 : 70, t + dur);
-
-    const buf = ctx.createBuffer(1, ctx.sampleRate * dur, ctx.sampleRate);
-    const data = buf.getChannelData(0);
-    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-    const noise = ctx.createBufferSource();
-    noise.buffer = buf;
-
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(900, t);
-    filter.frequency.exponentialRampToValueAtTime(200, t + dur);
-
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0.0001, t);
-    gain.gain.exponentialRampToValueAtTime(0.6, t + 0.05);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-
-    osc.connect(filter);
-    noise.connect(filter);
-    filter.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(t); noise.start(t);
-    osc.stop(t + dur); noise.stop(t + dur);
-  }
-
-  function speak(text) {
-    if (!soundOn || !('speechSynthesis' in window)) return;
-    try {
-      window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = 'hi-IN';
-      u.rate = 0.95;
-      u.pitch = 0.7;
-      window.speechSynthesis.speak(u);
-    } catch(e) {}
-  }
-
-  function toggleSound() {
-    soundOn = !soundOn;
-    soundBtn.textContent = soundOn ? '🔊 Sound On' : '🔇 Sound Off';
-    if (!soundOn && 'speechSynthesis' in window) window.speechSynthesis.cancel();
-  }
-
-  function show() {
-    score.textContent = 'Score: ' + s;
-    bestEl.textContent = 'High Score: ' + best;
-  }
-
-  lion.onclick = () => {
-    s++;
-    if (s > best) {
-      best = s;
-      try { localStorage.setItem('sheruBest', best); } catch(e) {}
-    }
-    const line = milestones[s] || tapLines[Math.floor(Math.random() * tapLines.length)];
-    msg.textContent = line.t;
-    show();
-    if (soundOn) {
-      roar(!!milestones[s]);
-      speak(line.v);
-    }
-  };
-
-  function reset() {
-    s = 0;
-    msg.textContent = "Naya khel shuru!";
-    show();
-  }
-
-  show();
-</script>
-</body>
-</html>
+const cv=document.getElementById('cv'),c=cv.getContext('2d'),W=360,H=520,$=id=>document.getElementById(id);
+const rand=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.floor(Math.random()*a.length)],clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+let coins=0,love=0,sound=true,talking=false;
+try{coins=+localStorage.getItem('sbC')||0;love=+localStorage.getItem('sbL')||0}catch(e){}
+function save(){try{localStorage.setItem('sbC',coins);localStorage.setItem('sbL',love)}catch(e){}$('coins').textContent=coins;$('love').textContent=love}
+function say(t){$('say').textContent=t}
+const img=new Image();let imgOK=false;img.onload=()=>imgOK=true;img.src='sheru.png';
+/* awaaz */
+let A=null;function getA(){if(!A){const C=window.AudioContext||window.webkitAudioContext;if(C)A=new C()}if(A&&A.state=='suspended')A.resume();return A}
+function tone(f,d,ty,v,f2){if(!sound)return;const a=getA();if(!a)return;const t=a.currentTime,o=a.createOscillator(),g=a.createGain();o.type=ty;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+d)}
+const ding=()=>{tone(988,.12,'sine',.3);setTimeout(()=>tone(1319,.2,'sine',.3),90)};
+function roar(){speak('गुर्रर्र... आऽऽ दहाड़ाऽऽऽ!',.1)}
+const ring=()=>[0,350,700].forEach(d=>setTimeout(()=>tone(740,.25,'square',.12),d));
+function speak(t,p,q){if(!sound||!window.speechSynthesis)return;try{if(!q)speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t.replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF\u200d\uFE0F]/gu,''));u.lang='hi-IN';u.pitch=p;u.rate=p<.2?.6:(p<1?.85:.95);speechSynthesis.speak(u)}catch(e){}}
+function togSound(){sound=!sound;$('sb').textContent=sound?'🔊':'🔇';if(!sound&&window.speechSynthesis)speechSynthesis.cancel()}
+/* kirdaar aur baatein */
+const PP=[
+{n:'Maa',e:'🦁👓',p:1.1,h:'हैलो माँ, कैसी हो? हाल-चाल क्या है?',r:['बेटा, मैं ठीक हूँ। तू खाना टाइम से खाता है ना?','घुटनों में थोड़ा दर्द है बेटा, पर तुझे देखकर ठीक हो जाता है।'],o:[['माँ, फ़िक्र मत कर, शेरू भाई है ना!','जीता रह मेरे शेर! ये ले आशीर्वाद के सिक्के।'],['माँ, शाम को तेरी दवाई लाता हूँ।','मेरा राजा बेटा! भगवान तुझे बरकत दे।']]},
+{n:'Biwi',e:'🦁🌺',p:1.3,h:'हैलो जानू, कैसी हो? घर में सब ठीक है?',r:['हम सब ठीक हैं जी। आप अपना ख़्याल रखिए, बहुत भागदौड़ करते हैं।','घर में सब बढ़िया है। बस आप जल्दी आ जाइए।'],o:[['तू साथ है तो सब आसान है, रानी!','आप भी न! ये लीजिए शगुन के सिक्के।'],['शाम को तेरे लिए मिठाई लाऊँगा।','अरे वाह! आपसे बढ़कर कोई नहीं।']]},
+{n:'Chhota Sheru',e:'🦁🧢',p:1.6,h:'हैलो मेरे छोटे शेरू! कैसा है तू?',r:['पापा! मैं ठीक हूँ! आज मैंने दहाड़ने की प्रैक्टिस की!','पापा, आप कब आओगे? मुझे आपके साथ खेलना है!'],o:[['शाबाश छोटे शेरू! एक दिन तू भी राजा बनेगा।','येएएए! पापा बेस्ट हैं! ये लो मेरी गुल्लक के सिक्के।'],['शाम को तुझे घुमाने ले चलूँगा।','पक्का पापा? प्रॉमिस!']]}];
+const AM=[['बेटा, ज़रा आराम भी कर ले!','भगवान तेरा भला करे!','खाना खा लिया?'],['सुनिए जी, शाम को जल्दी आना!','आज क्या बनाऊँ?','आप थक गए होंगे।'],['पापा! मुझे भी दहाड़ना सिखाओ!','पापा, चलो खेलें!','मैं बड़ा होकर शेरू भाई बनूँगा!']];
+const SP=.3;const SL=['अड़बन तड़बन, तड़प की मार!','आठ घंटे तड़प के मारो, उठ के मारो, बैठ के मारो, लेट के मारो, सबको मारो शेरू भाई!','हा हा हा! मुझे गुदगुदी हो रही है, मत करो यार!','अरे अरे! गुदगुदी मत करो, शेरू भाई हँस-हँस के लोटपोट हो जाएगा!','हीही हीही! मुझे गुदगुदी हो रही है... अब दहाड़ूँ क्या?','मैं शेरू भाई, जंगल का राजा, और गुदगुदी का सबसे बड़ा दुश्मन!','गुर्रर्रर! सुनी दहाड़? ये शेरू भाई की दहाड़ है!','जंगल का राजा आ गया, सब हट जाओ!','शाबाश! और टैप करो, मैं और ज़ोर से दहाड़ूँगा!','ये तो बस शुरुआत है, असली खेल अभी बाकी है!','सिक्का दिखा नहीं कि शेरू भाई ने झपट के मारा!','आठ घंटे दहाड़ के मारो, नौवें घंटे चाय पी के मारो!','डरने का नहीं, दहाड़ने का!','मूँछ पे ताव, जेब में सिक्का, घर में माँ का प्यार!','सोते-जागते, खाते-पीते, बस सिक्के उठाते!','परिवार है तो सब कुछ है, बाकी सब धूल!'];
+const P0={x:180,y:330,tx:180,ty:330,f:1,m:0,sp:110,w:3,st:6,talk:null,b:'',bt:0};
+const N=[{n:'Maa',a:'👓',s:46,x:70,y:140,col:'#f1f1f1',i:0},{n:'Biwi',a:'🌺',s:46,x:290,y:150,col:'#ff6fa3',i:1},{n:'Chhota Sheru',a:'🧢',s:30,x:90,y:420,col:'#5ab0ff',i:2}];
+N.forEach(n=>{n.tx=n.x;n.ty=n.y;n.w=rand(1,4);n.bw=rand(1,5);n.b='';n.bt=0;n.m=0});
+let cs=[],spT=0;
+/* baat-cheet aur call */
+function showBox(h){$('box').innerHTML=h;$('ov').style.display='flex'}
+function closeBox(){$('ov').style.display='none';talking=false;if(window.speechSynthesis)speechSynthesis.cancel()}
+function openCall(){talking=true;showBox('<b>📞 किसे फोन लगाएँ?</b>'+PP.map((p,i)=>`<button onclick="openTalk(${i},true)">${p.e} ${p.n}</button>`).join('')+'<button onclick="closeBox()">❌ रहने दो</button>')}
+function openTalk(i,call){talking=true;const p=PP[i],r=pick(p.r);if(call)ring();
+showBox(`<div class="big">${p.e}</div><b>${call?'📞 फोन पर ':''}${p.n}</b><p>🦁 शेरू भाई: ${p.h}</p><p>${p.n}: ${r}</p><button onclick="pick2(${i},0)">${p.o[0][0]}</button><button onclick="pick2(${i},1)">${p.o[1][0]}</button>`);
+setTimeout(()=>{speak(p.h,SP);speak(r,p.p,true)},call?1000:100)}
+function pick2(i,k){const p=PP[i];coins+=5;love++;save();ding();
+showBox(`<div class="big">${p.e}</div><p>${p.o[k][1]}</p><p>🎁 +5 🪙 &nbsp; ❤️ +1</p><button onclick="closeBox()">ठीक है</button>`);speak(p.o[k][0],SP);speak(p.o[k][1],p.p,true)}
+/* chhune par */
+cv.addEventListener('pointerdown',e=>{if(talking)return;const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)*W/r.width,y=(e.clientY-r.top)*H/r.height;getA();
+const n=N.find(n=>Math.hypot(n.x-x,n.y-y)<n.s*.8);
+if(n){P0.talk=n;P0.tx=n.x;P0.ty=Math.max(130,n.y+30);P0.sp=110;say(n.n+' के पास जा रहा हूँ...');return}
+if(Math.hypot(P0.x-x,P0.y-60-y)<65){roar();P0.b=pick(SL);P0.bt=4;speak(P0.b,SP,true);return}
+P0.talk=null;P0.tx=clamp(x,36,W-36);P0.ty=clamp(y,130,H-30);P0.sp=110;P0.w=rand(5,8)});
+/* update */
+function update(dt){if(talking)return;
+let dx=P0.tx-P0.x,dy=P0.ty-P0.y,d=Math.hypot(dx,dy);
+if(d>3){const s=Math.min(d,P0.sp*dt);P0.x+=dx/d*s;P0.y+=dy/d*s;if(Math.abs(dx)>2)P0.f=dx>0?1:-1;P0.m=1}else{P0.m=0;if(!P0.talk){P0.w-=dt;if(P0.w<=0){P0.tx=rand(50,W-50);P0.ty=rand(135,H-40);P0.sp=55;P0.w=rand(2,4)}}}
+if(P0.talk&&Math.hypot(P0.talk.x-P0.x,P0.talk.y-P0.y)<62){const n=P0.talk;P0.talk=null;P0.tx=P0.x;P0.ty=P0.y;openTalk(n.i,false)}
+N.forEach(n=>{n.w-=dt;if(n.w<=0){n.tx=rand(50,W-50);n.ty=rand(75,H-45);n.w=rand(3,7)}
+const dx=n.tx-n.x,dy=n.ty-n.y,d=Math.hypot(dx,dy);if(d>3){const s=Math.min(d,24*dt);n.x+=dx/d*s;n.y+=dy/d*s;n.m=1}else n.m=0;
+n.bw-=dt;if(n.bw<=0){n.b=pick(AM[n.i]);n.bt=3;n.bw=rand(6,11)}if(n.bt>0)n.bt-=dt});
+if(P0.bt>0)P0.bt-=dt;P0.st-=dt;if(P0.st<=0){P0.b=pick(SL);P0.bt=4;speak(P0.b,SP);P0.st=rand(14,22)}
+spT-=dt;if(spT<=0&&cs.length<6){cs.push({x:rand(45,W-45),y:rand(125,H-45),p:Math.random()*6});spT=1.5}
+cs=cs.filter(k=>{if(Math.hypot(P0.x-k.x,P0.y-45-k.y)<40){coins++;save();ding();if(Math.random()<.25){P0.b=pick(SL);P0.bt=3.5;say(P0.b+' 🪙');speak(P0.b,SP)}else say('सोने का सिक्का मिला! 🪙');return false}return true})}
+/* drawing */
+function hall(t){
+for(let y=0;y<H;y+=40)for(let x=0;x<W;x+=40){c.fillStyle=((x+y)/40)%2?'#e9d8b4':'#dcc79a';c.fillRect(x,y,40,40)}
+c.fillStyle='#8e1b2a';c.fillRect(130,24,100,H-48);c.strokeStyle='#f0c24a';c.lineWidth=3;c.strokeRect(134,28,92,H-56);
+[[60,'#f0c24a'],[48,'#d6336c'],[36,'#2b8a3e'],[24,'#f0c24a'],[12,'#d6336c']].forEach(([r,col])=>{c.fillStyle=col;c.beginPath();c.arc(180,270,r,0,7);c.fill()});
+c.fillStyle='#5a3a22';c.fillRect(0,0,W,24);c.fillRect(0,H-24,W,24);c.fillRect(0,0,24,H);c.fillRect(W-24,0,24,H);
+c.fillStyle='#3b2417';for(let x=30;x<W-30;x+=60){c.beginPath();c.arc(x+15,24,12,Math.PI,0);c.fill()}
+[[12,12],[W-12,12],[12,H-12],[W-12,H-12],[12,H/2],[W-12,H/2]].forEach(([x,y])=>{c.fillStyle='#c9a24a';c.beginPath();c.arc(x,y,13,0,7);c.fill();c.strokeStyle='#7a5a1a';c.lineWidth=2;c.stroke()});
+c.font='30px sans-serif';c.textAlign='center';c.textBaseline='middle';
+[[44,60],[W-44,60],[44,H-50],[W-44,H-50]].forEach(([x,y])=>c.fillText('🪴',x,y));[[44,H/2],[W-44,H/2]].forEach(([x,y])=>c.fillText('🪔',x,y));
+const g=c.createRadialGradient(180,200,10,180,200,300);g.addColorStop(0,'rgba(255,245,190,.28)');g.addColorStop(1,'rgba(255,245,190,0)');c.fillStyle=g;c.fillRect(0,0,W,H);
+c.fillStyle='rgba(0,0,0,.08)';[[0,120,90,40],[1,380,110,50]].forEach(([k,y,rx,ry])=>{const x=((t*10+k*200)%(W+260))-130;c.beginPath();c.ellipse(x,y,rx,ry,0,0,7);c.fill()})}
+function shadow(x,y,rw,col){c.fillStyle=col;c.globalAlpha=.45;c.beginPath();c.ellipse(x,y,rw,rw*.35,0,0,7);c.fill();c.globalAlpha=1}
+function drawP(t){const bob=P0.m?Math.abs(Math.sin(t*12))*4:Math.sin(t*2)*1.5;shadow(P0.x,P0.y+8,40,'#000');
+c.save();c.translate(P0.x,P0.y-bob);if(P0.m)c.rotate(Math.sin(t*10)*.05);c.scale(P0.f,1);
+if(imgOK){const h=135,w=h*img.width/img.height;c.drawImage(img,-w/2,-h+10,w,h)}else{c.font='64px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('🦁',0,-30)}c.restore()}
+function drawN(n,t){const bob=n.m?Math.sin(t*10+n.i)*2:0,s=n.s;shadow(n.x,n.y+s*.5,s*.5,n.col);
+c.textAlign='center';c.textBaseline='middle';c.font=s+'px sans-serif';c.fillText('🦁',n.x,n.y+bob);
+if(n.i==0){c.font=s*.5+'px sans-serif';c.fillText('👓',n.x,n.y+bob-s*.02)}
+if(n.i==1){c.font=s*.4+'px sans-serif';c.fillText('🌺',n.x+s*.28,n.y+bob-s*.38)}
+if(n.i==2){c.font=s*.5+'px sans-serif';c.fillText('🧢',n.x,n.y+bob-s*.42)}
+c.font='bold 12px sans-serif';c.lineWidth=3;c.strokeStyle='#000';c.strokeText(n.n,n.x,n.y+s*.68);c.fillStyle=n.col;c.fillText(n.n,n.x,n.y+s*.68)}
+function bub(x,y,txt){c.font='bold 13px sans-serif';c.textBaseline='alphabetic';const ws=txt.split(' ');let L=[],l='';
+ws.forEach(w=>{if(c.measureText(l+w).width>130&&l){L.push(l);l=w+' '}else l+=w+' '});L.push(l);
+const bw=Math.min(150,Math.max(...L.map(s=>c.measureText(s).width))+14),bh=L.length*16+10,bx=clamp(x-bw/2,4,W-bw-4),by=Math.max(4,y-bh);
+c.fillStyle='#fff';c.strokeStyle='#2b1a12';c.lineWidth=2;c.beginPath();(c.roundRect||c.rect).call(c,bx,by,bw,bh,8);c.fill();c.stroke();
+c.fillStyle='#2b1a12';c.textAlign='center';L.forEach((s,i)=>c.fillText(s.trim(),bx+bw/2,by+15+i*16));c.textBaseline='middle'}
+function draw(t){c.clearRect(0,0,W,H);hall(t);
+cs.forEach(k=>{const w=9*Math.abs(Math.cos(t*4+k.p))+2,b=Math.sin(t*3+k.p)*2;c.fillStyle='#f6c026';c.strokeStyle='#b8860b';c.lineWidth=2;c.beginPath();c.ellipse(k.x,k.y+b,w,9,0,0,7);c.fill();c.stroke()});
+[{y:P0.y,f:()=>drawP(t)},...N.map(n=>({y:n.y,f:()=>drawN(n,t)}))].sort((a,b)=>a.y-b.y).forEach(e=>e.f());
+N.forEach(n=>{if(n.bt>0)bub(n.x,n.y-n.s*.7,n.b)});if(P0.bt>0)bub(P0.x,P0.y-150,P0.b)}
+let last=0;function loop(ms){const t=ms/1000,dt=Math.min(.05,t-last);last=t;update(dt);draw(t);requestAnimationFrame(loop)}
+save();say('स्क्रीन पर टैप करो, शेरू भाई वहाँ चलेगा। सिक्के उठाओ! परिवार से बात करने के लिए उन पर टैप करो या 📞 दबाओ।');requestAnimationFrame(loop);
+</script></body></html>
